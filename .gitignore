@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[oc]
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+
+# Data stays local; each project README says where to get it
+projects/*/data/raw/*
+projects/*/data/processed/*
+!projects/*/data/**/.gitkeep
+*.duckdb
+*.duckdb.wal
+
+.DS_Store
+
+# Personal numbers, never published
+*.local.toml

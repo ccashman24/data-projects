@@ -1,0 +1,12 @@
+# Copy to my_numbers.local.toml (gitignored) and put in your real numbers.
+saved_so_far = 20000
+monthly_savings = 1500
+savings_yield = 0.04      # what your savings account pays
+down_pct = 0.10
+closing_pct = 0.03
+mortgage_rate = 0.0715    # replace with a lender quote
+price_growth = 0.02
+target_month = "2028-01"
+max_monthly_cost = 3500   # most you'd be comfortable paying
+pmi_pct = 0.005          # yearly mortgage insurance, as a share of the loan (estimate)
+hoa_monthly = 100        # estimate; townhome fees vary widely
