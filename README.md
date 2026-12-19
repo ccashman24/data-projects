@@ -5,6 +5,7 @@ Personal data analysis and data science projects.
 | Project | Question | Tools | Status |
 | --- | --- | --- | --- |
 | [Down payment race](projects/down-payment-race/) | How long does it take to save a down payment in the DC suburbs? | DuckDB, pandas, matplotlib | Complete |
+| [NFL safe leads](projects/nfl-safe-lead/) | When is an NFL lead 95% safe? | DuckDB, pandas, scikit-learn, matplotlib | Complete |
 
 ## Setup
 
