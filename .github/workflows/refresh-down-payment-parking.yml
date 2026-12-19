@@ -1,0 +1,94 @@
+name: Refresh down payment parking
+
+on:
+  schedule:
+    # Weekdays at 23:37 UTC, after Treasury posts the day's rates
+    - cron: "37 23 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - projects/down-payment-parking/**
+      - .github/workflows/refresh-down-payment-parking.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-down-payment-parking
+
+env:
+  PROJECT: projects/down-payment-parking
+  SITE: down-payment-parking
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Download data
+        run: sh "$PROJECT/get_data.sh"
+
+      - name: Build and test the models
+        working-directory: ${{ env.PROJECT }}/transform
+        run: uv run --locked dbt build --profiles-dir .
+
+      - name: Compare with the published version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(git rev-parse "HEAD:$PROJECT")
+          data=$(cat "$PROJECT"/data/raw/*.csv | sha256sum | cut -d' ' -f1)
+          new="$code $data"
+          old=$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GITHUB_REPOSITORY/contents/$SITE/version.txt?ref=gh-pages" 2>/dev/null) || old=""
+          echo "version=$new" >> "$GITHUB_OUTPUT"
+          if [ "$new" = "$old" ]; then
+            echo "Nothing new, so the live page stays as it is." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New data or code, so the dashboard will be rebuilt." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.version.outputs.changed == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ env.PROJECT }}/dashboard/package-lock.json
+
+      - name: Build the dashboard
+        if: steps.version.outputs.changed == 'true'
+        working-directory: ${{ env.PROJECT }}/dashboard
+        run: |
+          npm ci
+          npm run sources
+          npm run build
+          test -s "build/data-projects/$SITE/index.html"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.version.outputs.changed == 'true'
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Publish
+        if: steps.version.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          rsync -a --checksum --delete "$PROJECT/dashboard/build/data-projects/$SITE/" "site/$SITE/"
+          echo "$VERSION" > "site/$SITE/version.txt"
+          cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Refresh down payment parking dashboard"
+          git push -q

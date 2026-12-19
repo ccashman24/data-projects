@@ -113,6 +113,48 @@ order by years, strategy
   seriesOrder={['Stocks', 'Half and half']}
 />
 
+## What T-bills pay today
+
+```sql rates_today
+select
+    max(quote_date) as as_of,
+    max(annual_rate) filter (term_weeks = 4) as weeks_4,
+    max(annual_rate) filter (term_weeks = 13) as weeks_13,
+    max(annual_rate) filter (term_weeks = 26) as weeks_26,
+    max(annual_rate) filter (term_weeks = 52) as weeks_52,
+    ${inputs.start} as starting_savings,
+    ${inputs.start} * weeks_52 as year_of_interest
+from market.tbill_rates
+where is_latest
+```
+
+These are the <Value data={rates_today} column=as_of fmt="mmmm d, yyyy"/> yearly rates from the US Treasury. At the 52-week rate, <Value data={rates_today} column=starting_savings fmt=usd0/> would earn about <Value data={rates_today} column=year_of_interest fmt=usd0/> in a year, before taxes.
+
+<BigValue data={rates_today} value=weeks_4 title="4 weeks" fmt=pct2/>
+<BigValue data={rates_today} value=weeks_13 title="13 weeks" fmt=pct2/>
+<BigValue data={rates_today} value=weeks_26 title="26 weeks" fmt=pct2/>
+<BigValue data={rates_today} value=weeks_52 title="52 weeks" fmt=pct2/>
+
+```sql rate_history
+select quote_date, term, annual_rate
+from market.tbill_rates
+where term_weeks in (4, 52)
+order by quote_date, term_weeks
+```
+
+<LineChart
+  data={rate_history}
+  x=quote_date
+  y=annual_rate
+  series=term
+  yFmt=pct2
+  yMin=0
+  yAxisTitle="Yearly rate"
+  title="The past year"
+  seriesColors={{'4 weeks': '#257de0', '52 weeks': '#8f3d56'}}
+  seriesOrder={['4 weeks', '52 weeks']}
+/>
+
 ## Replay a moment in history
 
 ```sql moments
@@ -160,4 +202,8 @@ The dashed line is the <Value data={replay} column=put_in fmt=usd0/> you'd have 
 - Start months overlap, so nearby results share most of the same returns. Treat the percentages as history, not odds.
 - This shows what happened in the past. It isn't financial advice.
 
-Source: Kenneth R. French Data Library, Fama/French factors, through October 2026.
+```sql coverage
+select max(end_month) as newest from market.saving_windows
+```
+
+Sources: US Treasury daily bill rates, and the Kenneth R. French Data Library's Fama/French factors, with <Value data={coverage} column=newest fmt="mmmm yyyy"/> as the newest month. The page checks for new data every weekday evening.

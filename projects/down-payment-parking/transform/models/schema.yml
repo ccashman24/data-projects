@@ -26,3 +26,18 @@ models:
         data_tests: [not_null]
       - name: monthly_multiple
         data_tests: [not_null]
+  - name: stg_treasury_bill_rates
+    description: Daily Treasury bill rates (coupon equivalent) by date and term.
+    columns:
+      - name: quote_date
+        data_tests: [not_null]
+      - name: annual_rate
+        data_tests: [not_null]
+  - name: fct_tbill_rates
+    description: The last year of daily T-bill rates, with the newest rate for each term marked.
+    columns:
+      - name: term_weeks
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [4, 13, 26, 52], quote: false}
