@@ -1,0 +1,1 @@
+[{"name":"quote_date","evidenceType":"date","typeFidelity":"precise"},{"name":"term_weeks","evidenceType":"number","typeFidelity":"precise"},{"name":"term","evidenceType":"string","typeFidelity":"precise"},{"name":"annual_rate","evidenceType":"number","typeFidelity":"precise"},{"name":"is_latest","evidenceType":"boolean","typeFidelity":"precise"}]
