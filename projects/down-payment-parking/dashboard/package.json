@@ -1,0 +1,27 @@
+{
+  "name": "down-payment-parking",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sources": "SEND_ANONYMOUS_USAGE_STATS=no evidence sources",
+    "dev": "SEND_ANONYMOUS_USAGE_STATS=no evidence dev --open /data-projects/down-payment-parking",
+    "build": "SEND_ANONYMOUS_USAGE_STATS=no EVIDENCE_BUILD_DIR=./build/data-projects/down-payment-parking evidence build:strict",
+    "preview": "SEND_ANONYMOUS_USAGE_STATS=no evidence preview"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@evidence-dev/core-components": "^5.4.2",
+    "@evidence-dev/duckdb": "^2.0.1",
+    "@evidence-dev/evidence": "^40.1.8",
+    "typescript": "5.4.2"
+  },
+  "overrides": {
+    "jsonwebtoken": "9.0.0",
+    "trim@<0.0.3": ">0.0.3",
+    "sqlite3": "5.1.5",
+    "axios": "^1.7.4"
+  }
+}

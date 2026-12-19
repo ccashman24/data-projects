@@ -19,3 +19,12 @@ projects/*/data/processed/*
 
 # Personal numbers, never published
 *.local.toml
+
+# dbt and Evidence build output
+**/transform/target/
+**/transform/logs/
+**/transform/dbt_packages/
+**/transform/.user.yml
+node_modules/
+.evidence/
+**/dashboard/build/

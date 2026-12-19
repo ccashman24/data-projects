@@ -1,0 +1,4 @@
+name: market
+type: duckdb
+options:
+  filename: ":memory:"

@@ -1,0 +1,7 @@
+down_payment_parking:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/processed/market.duckdb
+      threads: 4

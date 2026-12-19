@@ -1,0 +1,12 @@
+name: down_payment_parking
+version: "1.0"
+profile: down_payment_parking
+model-paths: ["models"]
+test-paths: ["tests"]
+flags:
+  send_anonymous_usage_stats: false
+models:
+  down_payment_parking:
+    staging: {+materialized: view}
+    intermediate: {+materialized: table}
+    marts: {+materialized: table}

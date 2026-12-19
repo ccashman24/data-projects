@@ -1,0 +1,28 @@
+version: 2
+models:
+  - name: stg_market_returns
+    description: Monthly US stock market return above T-bills, and the one-month T-bill return.
+    columns:
+      - name: month
+        data_tests: [unique, not_null]
+      - name: stock_excess_return
+        data_tests: [not_null]
+      - name: tbill_return
+        data_tests: [not_null]
+  - name: int_strategy_growth
+    description: Growth of $1 by strategy and month.
+    columns:
+      - name: growth
+        data_tests: [not_null]
+  - name: fct_saving_windows
+    description: Outcome of every 1 to 5 year saving period since 1926, by strategy.
+    columns:
+      - name: strategy
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [Stocks, Half and half, T-bills]}
+      - name: start_multiple
+        data_tests: [not_null]
+      - name: monthly_multiple
+        data_tests: [not_null]
