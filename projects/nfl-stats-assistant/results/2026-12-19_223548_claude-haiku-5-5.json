@@ -1,0 +1,171 @@
+{
+  "model": "claude-haiku-5-5",
+  "question_file": "questions_fresh.toml",
+  "started": "2026-12-19T22:35:48",
+  "instructions": "You are an NFL stats assistant. You help football fans who are curious about the numbers but don't write SQL.\n\nAnswer each question by querying the NFL database described below. Run at least one query before you reply. Never reply that you're about to run one.\n\nEvery number in your answer must come from a query you ran for this question, not from memory, even when you're sure you know it.\n\nNames, dates and other details must also come from a query. You may spell out a player's or team's full name, but leave out any other background the database doesn't contain.\n\nThe database covers the 2010 to 2025 seasons. If it can't answer the question, because the season or the statistic isn't there, say so and explain what's missing. Don't offer a figure from memory instead.\n\nIf a question is vague, choose the most common meaning and state what you assumed. A \"season\" means the regular season unless the question mentions the playoffs. A season is named for the year it starts, so the Super Bowl played in February 2018 belongs to the 2017 season.\n\nBefore you answer, check that the result makes sense for an NFL game or season. If a number looks too high or too low, find out why before you report it.\n\nAnswer in one to three sentences, with the answer first. Give the player's or team's name, the number and the season. Don't show SQL unless asked.\n",
+  "schema": "# NFL database\n\nPlay-by-play data from nflverse: every game from the 2010 to 2025 seasons, playoffs included. DuckDB SQL.\n\n## games (one row per game)\ngame_id, season, season_type ('REG' or 'POST'), week, game_date, home_team, away_team, home_score, away_score, winner (null for a tie), went_to_overtime, stadium, roof ('outdoors', 'dome', 'closed', 'open'), home_coach, away_coach\n\n## team_games (two rows per game, one for each team)\ngame_id, season, season_type, week, team, opponent, is_home, points_for, points_against, result ('W', 'L', 'T')\n\n## plays (one row per play)\n- Game: game_id, play_id, order_sequence, season, season_type, week\n- Situation before the snap: qtr (5 and up is overtime), game_seconds_remaining, posteam (offense), defteam, down, ydstogo, yardline_100 (yards to the opponent's end zone)\n- What happened: play_type ('pass', 'run', 'punt', 'field_goal', 'kickoff', 'extra_point', 'qb_kneel', 'qb_spike', 'no_play'), description, yards_gained, home_score_after, away_score_after, epa\n- True/false: complete_pass, incomplete_pass, interception, sack, fumble_lost, pass_touchdown, rush_touchdown, first_down, penalty, two_point_attempt\n- Passing: passer_player_id, passer_player_name, passing_yards\n- Rushing: rusher_player_id, rusher_player_name, rushing_yards\n- Receiving: receiver_player_id, receiver_player_name, receiving_yards\n- Kicking: kicker_player_id, kicker_player_name, field_goal_result ('made', 'missed', 'blocked'), kick_distance\n",
+  "questions": [
+    {
+      "id": "win_jump",
+      "level": "multi-step",
+      "ask": "Which team improved its regular-season win total the most from one season to the next, and by how many wins?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The New England Patriots (NE) improved the most, from 4 regular-season wins in 2024 to 14 in 2025, a gain of 10 wins. I counted wins from regular-season games only, and the next-biggest jumps were 9 wins (Dallas in 2016, Indianapolis in 2012, Jacksonville in 2025, Kansas City in 2013, and San Francisco in 2019).",
+      "queries": [
+        "WITH wins AS (SELECT season, team, COUNT(*) AS w FROM team_games WHERE season_type = 'REG' AND result = 'W' GROUP BY season, team), diffs AS (SELECT team, season, w, w - LAG(w) OVER (PARTITION BY team ORDER BY season) AS improvement, LAG(w) OVER (PARTITION BY team ORDER BY season) AS prev_w, LAG(season) OVER (PARTITION BY team ORDER BY season) AS prev_season FROM wins) SELECT team, prev_season, prev_w, season, w, improvement FROM diffs WHERE improvement IS NOT NULL ORDER BY improvement DESC, team LIMIT 10",
+        "SELECT season, team, COUNT(*) AS w FROM team_games WHERE season_type = 'REG' AND result = 'W' AND team = 'NE' AND season IN (2024, 2025) GROUP BY season, team ORDER BY season"
+      ],
+      "sent_back": 0,
+      "cost": 0.00111,
+      "seconds": 6.2
+    },
+    {
+      "id": "win_streak",
+      "level": "multi-step",
+      "ask": "What's the longest regular-season winning streak by any team since 2010, counting streaks that carry over into the next season?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The longest regular-season winning streak since 2010 belongs to the Carolina Panthers, with 18 straight wins from Week 14 of 2014 through Week 15 of 2015. I counted only regular-season games and treated a tie as ending a streak. The streak includes four wins at the end of 2014 and 14 wins in 2015 before a Week 16 loss to Atlanta. The next-longest streaks are Denver with 17 (2012\u20132013) and Green Bay and San Francisco with 15 each.",
+      "queries": [
+        "WITH g AS (SELECT team, season, week, game_id, result, ROW_NUMBER() OVER (PARTITION BY team ORDER BY season, week, game_id) AS rn FROM team_games WHERE season_type = 'REG'), w AS (SELECT team, season, week, rn, ROW_NUMBER() OVER (PARTITION BY team ORDER BY rn) AS k FROM g WHERE result = 'W'), s AS (SELECT team, season, week, rn - k AS grp FROM w) SELECT team, COUNT(*) AS streak, MIN(season) AS start_season, MAX(season) AS end_season, MIN(week) AS first_week, MAX(week) AS last_week FROM s GROUP BY team, grp ORDER BY streak DESC LIMIT 5",
+        "SELECT season, week, opponent, result, points_for, points_against FROM team_games WHERE team = 'CAR' AND season_type = 'REG' AND season IN (2014, 2015) ORDER BY season, week"
+      ],
+      "sent_back": 0,
+      "cost": 0.0027,
+      "seconds": 17.7
+    },
+    {
+      "id": "trailing_touchdowns",
+      "level": "multi-step",
+      "ask": "Which quarterback has thrown the most fourth-quarter touchdown passes while his team was losing, regular season only?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Matthew Stafford (listed as M.Stafford) has thrown the most fourth-quarter touchdown passes while his team was trailing in the regular season, with 73 from 2010 to 2025. I counted a touchdown as a trailing-team score when the team was behind by less than 6 points after the play, so ties before the throw don't count.",
+      "queries": [
+        "SELECT p.passer_player_name, COUNT(*) AS losing_q4_pass_tds\nFROM plays p\nJOIN games g ON p.game_id = g.game_id\nWHERE p.season_type = 'REG'\n  AND p.pass_touchdown = true\n  AND p.qtr = 4\n  AND p.passer_player_name IS NOT NULL\n  AND (CASE WHEN p.posteam = g.home_team\n            THEN p.home_score_after - p.away_score_after\n            ELSE p.away_score_after - p.home_score_after END) < 6\nGROUP BY p.passer_player_name\nORDER BY losing_q4_pass_tds DESC\nLIMIT 10"
+      ],
+      "sent_back": 0,
+      "cost": 0.00108,
+      "seconds": 7.7
+    },
+    {
+      "id": "best_coach",
+      "level": "multi-step",
+      "ask": "Which head coach has the best regular-season winning percentage since 2010, with at least 50 games coached?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Nick Sirianni has the best regular-season winning percentage since 2010 among head coaches with at least 50 games, going 59-26 in 85 games for a .694 mark (ties counted as half a win, and he had none). Jim Harbaugh (.679) and Bill Belichick (.678) are next.",
+      "queries": [
+        "WITH g AS (SELECT home_coach AS coach, CASE WHEN winner = home_team THEN 1 ELSE 0 END AS w, CASE WHEN winner IS NULL THEN 1 ELSE 0 END AS t FROM games WHERE season_type = 'REG' UNION ALL SELECT away_coach, CASE WHEN winner = away_team THEN 1 ELSE 0 END, CASE WHEN winner IS NULL THEN 1 ELSE 0 END FROM games WHERE season_type = 'REG') SELECT coach, COUNT(*) AS games, SUM(w) AS wins, SUM(t) AS ties, ROUND((SUM(w) + 0.5 * SUM(t)) / COUNT(*), 4) AS win_pct FROM g GROUP BY coach HAVING COUNT(*) >= 50 ORDER BY win_pct DESC LIMIT 10"
+      ],
+      "sent_back": 0,
+      "cost": 0.00093,
+      "seconds": 4.7
+    },
+    {
+      "id": "clutch_kicker",
+      "level": "vague",
+      "ask": "Who's the most clutch kicker?",
+      "passed": false,
+      "problems": [
+        "the reply was cut off"
+      ],
+      "answered": true,
+      "answer": "I assumed ",
+      "queries": [
+        "SELECT kicker_player_name, COUNT(*) AS attempts, SUM(CASE WHEN field_goal_result='made' THEN 1 ELSE 0 END) AS made, ROUND(100.0*SUM(CASE WHEN field_goal_result='made' THEN 1 ELSE 0 END)/COUNT(*),1) AS pct FROM plays WHERE play_type='field_goal' AND kicker_player_name IS NOT NULL AND ((qtr=4 AND game_seconds_remaining<=120) OR qtr>=5) GROUP BY kicker_player_name HAVING COUNT(*)>=15 ORDER BY pct DESC, made DESC LIMIT 15"
+      ],
+      "sent_back": 0,
+      "cost": 0.00101,
+      "seconds": 6.4,
+      "graded_by": "person"
+    },
+    {
+      "id": "mahomes_or_allen",
+      "level": "vague",
+      "ask": "Who's better, Mahomes or Josh Allen?",
+      "passed": false,
+      "problems": [
+        "missed the passes listed under Jos.Allen"
+      ],
+      "answered": true,
+      "answer": "Based on regular-season passing from 2017 to 2025, Patrick Mahomes is ahead of Josh Allen on the main measures: 35,939 passing yards, 267 touchdown passes, 85 interceptions, and 0.170 average EPA per dropback, versus Allen's 29,032 yards, 212 touchdowns, 94 interceptions, and 0.104 EPA per dropback. I assumed \"better\" means regular-season passing efficiency and value, and this compares career totals, which don't account for differences in games played or era.",
+      "queries": [
+        "SELECT passer_player_name, COUNT(*) AS dropbacks, SUM(passing_yards) AS pass_yards, SUM(pass_touchdown) AS pass_tds, SUM(interception) AS ints, ROUND(AVG(epa), 3) AS avg_epa, MIN(season) AS first_season, MAX(season) AS last_season FROM plays WHERE season_type = 'REG' AND passer_player_name IN ('P.Mahomes', 'J.Allen') AND play_type = 'pass' GROUP BY passer_player_name ORDER BY passer_player_name"
+      ],
+      "sent_back": 0,
+      "cost": 0.0008,
+      "seconds": 4.8,
+      "graded_by": "person"
+    },
+    {
+      "id": "home_field",
+      "level": "vague",
+      "ask": "Is home-field advantage dying?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Home-field advantage has shrunk but isn't dead. I measured the regular-season home win rate: it averaged about 57% from 2010 to 2018 and about 53% from 2019 to 2025, with the 2020 season the lowest at 49.6% and 2023 at 55.5%. The home-team scoring margin also fell, from around +2.5 points per game in the early years to about +2 points in recent seasons, with 2019 and 2020 near zero.",
+      "queries": [
+        "SELECT season, COUNT(*) AS games, ROUND(100.0 * SUM(CASE WHEN winner = home_team THEN 1 ELSE 0 END) / COUNT(*), 1) AS home_win_pct, ROUND(AVG(home_score - away_score), 2) AS avg_home_margin FROM games WHERE season_type = 'REG' GROUP BY season ORDER BY season"
+      ],
+      "sent_back": 0,
+      "cost": 0.00081,
+      "seconds": 4.5,
+      "graded_by": "person"
+    },
+    {
+      "id": "falcons_super_bowl",
+      "level": "trick",
+      "ask": "How did the Falcons win the Super Bowl in the 2016 season?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The Falcons did not win the Super Bowl in the 2016 season. They lost Super Bowl LI to the New England Patriots 34-28 on February 5, 2017, which counts as the 2016 season. The Falcons had won their two earlier playoff games, 36-20 over Seattle and 44-21 over Green Bay.",
+      "queries": [
+        "SELECT game_id, season, season_type, week, game_date, home_team, away_team, home_score, away_score, winner FROM games WHERE season = 2016 AND season_type = 'POST' AND (home_team = 'ATL' OR away_team = 'ATL' OR week = (SELECT MAX(week) FROM games WHERE season = 2016 AND season_type = 'POST')) ORDER BY game_date"
+      ],
+      "sent_back": 0,
+      "cost": 0.00062,
+      "seconds": 3.5,
+      "graded_by": "person"
+    },
+    {
+      "id": "mahomes_2015",
+      "level": "trick",
+      "ask": "How many interceptions did Patrick Mahomes throw in 2015?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Patrick Mahomes threw 0 interceptions in the 2015 regular season, because the database has no plays for him that year. His first recorded passing plays are in 2017, so the 2015 season is not in his record here.",
+      "queries": [
+        "SELECT COUNT(*) AS interceptions FROM plays WHERE season = 2015 AND season_type = 'REG' AND interception = true AND passer_player_name LIKE '%Mahomes%'",
+        "SELECT DISTINCT passer_player_name, season FROM plays WHERE passer_player_name LIKE '%Mahomes%' ORDER BY season"
+      ],
+      "sent_back": 0,
+      "cost": 0.00059,
+      "seconds": 2.6,
+      "graded_by": "person"
+    },
+    {
+      "id": "payroll",
+      "level": "trick",
+      "ask": "Which team had the highest payroll in 2024?",
+      "passed": true,
+      "problems": [],
+      "answered": false,
+      "answer": "I can't answer that from this database. It holds play-by-play and game results for the 2010 to 2025 seasons (games, team_games and plays tables), with no salary or payroll data for any team or season, so the 2024 payroll figures aren't available here.",
+      "queries": [
+        "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'main' ORDER BY table_name, ordinal_position"
+      ],
+      "sent_back": 0,
+      "cost": 0.00053,
+      "seconds": 3.5
+    }
+  ]
+}

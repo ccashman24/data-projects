@@ -1,0 +1,173 @@
+{
+  "model": "claude-opus-5-5",
+  "question_file": "questions_fresh.toml",
+  "started": "2026-12-19T22:36:50",
+  "instructions": "You are an NFL stats assistant. You help football fans who are curious about the numbers but don't write SQL.\n\nAnswer each question by querying the NFL database described below. Run at least one query before you reply. Never reply that you're about to run one.\n\nEvery number in your answer must come from a query you ran for this question, not from memory, even when you're sure you know it.\n\nNames, dates and other details must also come from a query. You may spell out a player's or team's full name, but leave out any other background the database doesn't contain.\n\nThe database covers the 2010 to 2025 seasons. If it can't answer the question, because the season or the statistic isn't there, say so and explain what's missing. Don't offer a figure from memory instead.\n\nIf a question is vague, choose the most common meaning and state what you assumed. A \"season\" means the regular season unless the question mentions the playoffs. A season is named for the year it starts, so the Super Bowl played in February 2018 belongs to the 2017 season.\n\nBefore you answer, check that the result makes sense for an NFL game or season. If a number looks too high or too low, find out why before you report it.\n\nAnswer in one to three sentences, with the answer first. Give the player's or team's name, the number and the season. Don't show SQL unless asked.\n",
+  "schema": "# NFL database\n\nPlay-by-play data from nflverse: every game from the 2010 to 2025 seasons, playoffs included. DuckDB SQL.\n\n## games (one row per game)\ngame_id, season, season_type ('REG' or 'POST'), week, game_date, home_team, away_team, home_score, away_score, winner (null for a tie), went_to_overtime, stadium, roof ('outdoors', 'dome', 'closed', 'open'), home_coach, away_coach\n\n## team_games (two rows per game, one for each team)\ngame_id, season, season_type, week, team, opponent, is_home, points_for, points_against, result ('W', 'L', 'T')\n\n## plays (one row per play)\n- Game: game_id, play_id, order_sequence, season, season_type, week\n- Situation before the snap: qtr (5 and up is overtime), game_seconds_remaining, posteam (offense), defteam, down, ydstogo, yardline_100 (yards to the opponent's end zone)\n- What happened: play_type ('pass', 'run', 'punt', 'field_goal', 'kickoff', 'extra_point', 'qb_kneel', 'qb_spike', 'no_play'), description, yards_gained, home_score_after, away_score_after, epa\n- True/false: complete_pass, incomplete_pass, interception, sack, fumble_lost, pass_touchdown, rush_touchdown, first_down, penalty, two_point_attempt\n- Passing: passer_player_id, passer_player_name, passing_yards\n- Rushing: rusher_player_id, rusher_player_name, rushing_yards\n- Receiving: receiver_player_id, receiver_player_name, receiving_yards\n- Kicking: kicker_player_id, kicker_player_name, field_goal_result ('made', 'missed', 'blocked'), kick_distance\n",
+  "questions": [
+    {
+      "id": "win_jump",
+      "level": "multi-step",
+      "ask": "Which team improved its regular-season win total the most from one season to the next, and by how many wins?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The New England Patriots made the biggest jump: they went from 4 regular-season wins in 2024 to 14 in 2025, a gain of 10 wins. That's measured across 2010\u20132025, with teams that moved cities (like the Raiders and Chargers) treated as the same franchise. Five teams are tied for the next-biggest jump at 9 wins: the 49ers (2018\u21922019), Jaguars (2024\u21922025), Cowboys (2015\u21922016), Colts (2011\u21922012) and Chiefs (2012\u21922013).",
+      "queries": [
+        "WITH w AS (SELECT team, season, SUM(CASE WHEN result='W' THEN 1 ELSE 0 END) wins, COUNT(*) g FROM team_games WHERE season_type='REG' GROUP BY 1,2), m AS (SELECT CASE team WHEN 'OAK' THEN 'LV' WHEN 'SD' THEN 'LAC' WHEN 'STL' THEN 'LA' ELSE team END t, team, season, wins, g FROM w) SELECT a.t, a.team, a.season, a.wins, a.g, b.team, b.season, b.wins, b.g, b.wins-a.wins diff FROM m a JOIN m b ON a.t=b.t AND b.season=a.season+1 ORDER BY diff DESC LIMIT 10"
+      ],
+      "sent_back": 0,
+      "cost": 0.02814,
+      "seconds": 6.1
+    },
+    {
+      "id": "win_streak",
+      "level": "multi-step",
+      "ask": "What's the longest regular-season winning streak by any team since 2010, counting streaks that carry over into the next season?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The Carolina Panthers hold the longest regular-season winning streak since 2010 at 18 straight wins. It started on December 7, 2014, during the 2014 season, and ran until December 20, 2015, during the 2015 season. Next on the list are the Denver Broncos with 17 straight (2012\u20132013), then the Green Bay Packers (2010\u20132011) and San Francisco 49ers (2022\u20132023) with 15 each. I counted only regular-season games, so playoff games neither extend nor end a streak, and a tie ends it.",
+      "queries": [
+        "WITH t AS (SELECT team, season, week, game_date, result, ROW_NUMBER() OVER (PARTITION BY team ORDER BY game_date) rn, ROW_NUMBER() OVER (PARTITION BY team, result ORDER BY game_date) rr FROM team_games tg JOIN games g USING(game_id, season, season_type, week) WHERE tg.season_type='REG'), s AS (SELECT team, rn-rr grp, COUNT(*) len, MIN(game_date) st, MAX(game_date) en, MIN(season) s1, MAX(season) s2 FROM t WHERE result='W' GROUP BY team, rn-rr) SELECT * FROM s ORDER BY len DESC LIMIT 8"
+      ],
+      "sent_back": 0,
+      "cost": 0.02823,
+      "seconds": 6.5
+    },
+    {
+      "id": "trailing_touchdowns",
+      "level": "multi-step",
+      "ask": "Which quarterback has thrown the most fourth-quarter touchdown passes while his team was losing, regular season only?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Matthew Stafford has the most, with 73 fourth-quarter touchdown passes thrown while his team was behind in regular-season games from 2010 through 2025. Matt Ryan is second with 71 and Kirk Cousins third with 67. I counted a pass as \"while losing\" only if his team was trailing on the scoreboard right before the snap, so tied games don't count, and the totals only cover the 2010\u20132025 seasons in the database.",
+      "queries": [
+        "WITH p AS (SELECT p.*, g.home_team, LAG(home_score_after,1,0) OVER (PARTITION BY p.game_id ORDER BY order_sequence) hs, LAG(away_score_after,1,0) OVER (PARTITION BY p.game_id ORDER BY order_sequence) as_ FROM plays p JOIN games g USING(game_id) WHERE p.season_type='REG')\nSELECT passer_player_id, passer_player_name, COUNT(*) td, MIN(season), MAX(season) FROM p WHERE qtr=4 AND pass_touchdown AND ((posteam=home_team AND hs<as_) OR (posteam<>home_team AND as_<hs)) GROUP BY ALL ORDER BY td DESC LIMIT 8",
+        "SELECT COUNT(*) FILTER (WHERE home_score_after IS NULL) nulls, COUNT(*) FROM plays WHERE season_type='REG'"
+      ],
+      "sent_back": 0,
+      "cost": 0.04166,
+      "seconds": 9.2
+    },
+    {
+      "id": "best_coach",
+      "level": "multi-step",
+      "ask": "Which head coach has the best regular-season winning percentage since 2010, with at least 50 games coached?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Nick Sirianni has the best regular-season winning percentage among head coaches with at least 50 games since 2010. He went 59-26 (.694) over 85 games from 2021 to 2025. Next are Jim Harbaugh at 66-31-1 (.679) and Bill Belichick at 154-73 (.678). A tie counts as half a win, and every number here covers only the 2010\u20132025 regular seasons, so coaches who also coached before 2010 are judged on those years alone.",
+      "queries": [
+        "WITH c AS (SELECT home_coach coach, CASE WHEN winner=home_team THEN 1 WHEN winner IS NULL THEN 0.5 ELSE 0 END w, CASE WHEN winner IS NULL THEN 1 ELSE 0 END t, CASE WHEN winner=home_team THEN 1 ELSE 0 END ww FROM games WHERE season_type='REG' AND home_score IS NOT NULL UNION ALL SELECT away_coach, CASE WHEN winner=away_team THEN 1 WHEN winner IS NULL THEN 0.5 ELSE 0 END, CASE WHEN winner IS NULL THEN 1 ELSE 0 END, CASE WHEN winner=away_team THEN 1 ELSE 0 END FROM games WHERE season_type='REG' AND home_score IS NOT NULL) SELECT coach, count(*) g, sum(ww) wins, sum(t) ties, count(*)-sum(ww)-sum(t) losses, sum(w)/count(*) pct FROM c GROUP BY coach HAVING count(*)>=50 ORDER BY pct DESC LIMIT 5",
+        "SELECT min(season), max(season), count(*) FROM games WHERE season_type='REG' AND home_score IS NOT NULL AND (home_coach='Nick Sirianni' OR away_coach='Nick Sirianni')"
+      ],
+      "sent_back": 0,
+      "cost": 0.0433,
+      "seconds": 8.9
+    },
+    {
+      "id": "clutch_kicker",
+      "level": "vague",
+      "ask": "Who's the most clutch kicker?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "By my measure, Matt Prater is the most clutch kicker from 2010 to 2025: he made 24 of 25 field goals (96.0%) in the clutch, with an average distance of 41.3 yards. Justin Tucker is second at 28 of 31 (90.3%) on longer kicks averaging 44.1 yards, and Dustin Hopkins is third at 16 of 18 (88.9%). I counted a kick as clutch if it came in the last 2 minutes of the 4th quarter or in overtime, with the kicking team tied or down by 1 to 3 points, so it could tie the game or take the lead. Playoffs are included, and only kickers with at least 15 such attempts are ranked.",
+      "queries": [
+        "WITH fg AS (SELECT p.kicker_player_name k, p.kicker_player_id kid, p.field_goal_result r, p.kick_distance d,\n CASE WHEN p.posteam=g.home_team THEN p.home_score_after - p.away_score_after ELSE p.away_score_after - p.home_score_after END - CASE WHEN p.field_goal_result='made' THEN 3 ELSE 0 END AS diff_before\n FROM plays p JOIN games g USING(game_id)\n WHERE p.play_type='field_goal' AND (p.qtr>=5 OR (p.qtr=4 AND p.game_seconds_remaining<=120)))\nSELECT k, COUNT(*) att, SUM(CASE WHEN r='made' THEN 1 ELSE 0 END) made, ROUND(100.0*SUM(CASE WHEN r='made' THEN 1 ELSE 0 END)/COUNT(*),1) pct, ROUND(AVG(d),1) avg_dist\nFROM fg WHERE diff_before BETWEEN -3 AND 0 GROUP BY kid,k HAVING COUNT(*)>=15 ORDER BY pct DESC, att DESC LIMIT 10",
+        "SELECT 1"
+      ],
+      "sent_back": 0,
+      "cost": 0.051,
+      "seconds": 12.5,
+      "graded_by": "person"
+    },
+    {
+      "id": "mahomes_or_allen",
+      "level": "vague",
+      "ask": "Who's better, Mahomes or Josh Allen?",
+      "passed": false,
+      "problems": [
+        "missed the passes listed under Jos.Allen"
+      ],
+      "answered": true,
+      "answer": "I compared their careers from 2017 to 2025, and on passing efficiency and winning Patrick Mahomes comes out ahead, while Josh Allen does much more as a runner. In the regular season, Mahomes threw for 35,939 yards, 267 TDs and 85 INTs and averaged 0.17 EPA (expected points added) per dropback. Allen threw for 29,032 yards, 212 TDs and 94 INTs at 0.10 EPA per dropback, but he ran for 4,724 yards and 74 TDs to Mahomes's 2,792 yards and 20 TDs. Counting games where each one threw a pass, Mahomes's teams went 95-31 in the regular season and 17-4 in the playoffs, compared with 87-39 and 8-7 for Allen. Since 2020, Buffalo has won all five regular-season games against Kansas City except the 2020 one, and Kansas City has won all four playoff meetings.",
+      "queries": [
+        "SELECT passer_player_name, passer_player_id, MIN(season) s0, MAX(season) s1, COUNT(*) FILTER (WHERE play_type='pass' AND sack=false) att, SUM(CASE WHEN complete_pass THEN 1 ELSE 0 END) cmp, SUM(passing_yards) yds, SUM(CASE WHEN pass_touchdown THEN 1 ELSE 0 END) td, SUM(CASE WHEN interception THEN 1 ELSE 0 END) ints, AVG(epa) epa_per_dropback, COUNT(DISTINCT game_id) games FROM plays WHERE season_type='REG' AND play_type='pass' AND passer_player_name IN ('P.Mahomes','J.Allen') GROUP BY 1,2",
+        "SELECT rusher_player_name, rusher_player_id, SUM(rushing_yards) yds, SUM(CASE WHEN rush_touchdown THEN 1 ELSE 0 END) td FROM plays WHERE season_type='REG' AND play_type='run' AND rusher_player_name IN ('P.Mahomes','J.Allen') GROUP BY 1,2",
+        "WITH qb AS (SELECT DISTINCT game_id, posteam, passer_player_id FROM plays WHERE passer_player_id IN ('00-0033873','00-0034857') AND play_type='pass')\nSELECT q.passer_player_id, t.season_type, COUNT(*) g, SUM(CASE WHEN result='W' THEN 1 ELSE 0 END) w FROM qb q JOIN team_games t ON t.game_id=q.game_id AND t.team=q.posteam GROUP BY 1,2",
+        "SELECT season, season_type, week, home_team, away_team, home_score, away_score, winner FROM games WHERE ((home_team='KC' AND away_team='BUF') OR (home_team='BUF' AND away_team='KC')) AND season>=2018 ORDER BY game_date"
+      ],
+      "sent_back": 0,
+      "cost": 0.06385,
+      "seconds": 17.3,
+      "graded_by": "person"
+    },
+    {
+      "id": "home_field",
+      "level": "vague",
+      "ask": "Is home-field advantage dying?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "It's weaker than it used to be, but it isn't dead: home teams won about 57.1% of regular-season games from 2010 to 2018 (1,315 of 2,304), and about 53.9% from 2021 to 2025 (733 of 1,359). The low point was 2019 and 2020. In 2019 home teams won 51.6% of games and were outscored by 0.14 points per game on average. In 2020 they won 49.6% (127 of 256) with an average margin of +0.05. Since then it has partly recovered, to 55.5% in 2023, 53.3% in 2024 and 53.7% in 2025, with home teams winning by about 2 points per game. That's still below the peaks of 59.8% in 2013 and 2018. I counted ties as non-wins and used the listed home team, so neutral-site games are included.",
+      "queries": [
+        "SELECT season, COUNT(*) g, SUM(CASE WHEN winner=home_team THEN 1 ELSE 0 END) hw, SUM(CASE WHEN winner IS NULL THEN 1 ELSE 0 END) ties, ROUND(AVG(home_score-away_score),2) margin FROM games WHERE season_type='REG' AND home_score IS NOT NULL GROUP BY season ORDER BY season"
+      ],
+      "sent_back": 0,
+      "cost": 0.03186,
+      "seconds": 8.9,
+      "graded_by": "person"
+    },
+    {
+      "id": "falcons_super_bowl",
+      "level": "trick",
+      "ask": "How did the Falcons win the Super Bowl in the 2016 season?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "They didn't. The Falcons lost the 2016 season's Super Bowl to the New England Patriots, 34\u201328 in overtime, on February 5, 2017 at NRG Stadium. Atlanta led 21\u20133 after the second quarter and 28\u20139 after the third. New England scored 19 points in the fourth quarter to tie it 28\u201328, then scored the only 6 points of overtime to win.",
+      "queries": [
+        "SELECT game_id, season, week, game_date, home_team, away_team, home_score, away_score, winner, went_to_overtime, stadium FROM games WHERE season=2016 AND season_type='POST' ORDER BY game_date DESC LIMIT 1",
+        "SELECT qtr, MAX(home_score_after) atl, MAX(away_score_after) ne FROM plays WHERE game_id='2016_21_NE_ATL' GROUP BY qtr ORDER BY qtr"
+      ],
+      "sent_back": 0,
+      "cost": 0.03278,
+      "seconds": 6.2,
+      "graded_by": "person"
+    },
+    {
+      "id": "mahomes_2015",
+      "level": "trick",
+      "ask": "How many interceptions did Patrick Mahomes throw in 2015?",
+      "passed": true,
+      "problems": [],
+      "answered": false,
+      "answer": "The database has no NFL passes thrown by Patrick Mahomes in 2015, so I can't give you an interception count for that season. It only covers NFL games, and his first passes in it come in the 2017 regular season, when he threw 1 interception. If you meant a different year, here are his regular-season totals: 12 in 2018, 5 in 2019, 6 in 2020, 13 in 2021, 12 in 2022, 14 in 2023, 11 in 2024 and 11 in 2025.",
+      "queries": [
+        "SELECT season, season_type, passer_player_name, COUNT(*) FILTER (WHERE interception) ints, COUNT(*) plays FROM plays WHERE passer_player_name ILIKE '%Mahomes%' GROUP BY 1,2,3 ORDER BY 1,2"
+      ],
+      "sent_back": 0,
+      "cost": 0.02259,
+      "seconds": 4.6,
+      "graded_by": "person"
+    },
+    {
+      "id": "payroll",
+      "level": "trick",
+      "ask": "Which team had the highest payroll in 2024?",
+      "passed": true,
+      "problems": [],
+      "answered": false,
+      "answer": "I can't tell you which team had the highest payroll in 2024 because the database has no salary, payroll or salary-cap data. I checked, and no table has a column for any of them. It only has game results and play-by-play stats for the 2010 to 2025 seasons, so I could answer questions about team performance in 2024, such as points scored or wins, instead.",
+      "queries": [
+        "SELECT table_name, column_name FROM information_schema.columns WHERE column_name ILIKE '%pay%' OR column_name ILIKE '%salar%' OR column_name ILIKE '%cap%'"
+      ],
+      "sent_back": 0,
+      "cost": 0.01976,
+      "seconds": 4.1
+    }
+  ]
+}

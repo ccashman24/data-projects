@@ -1,8 +1,8 @@
 # NFL stats assistant
 
-**Status:** in progress. Next is a test on new questions that weren't used to improve the assistant.
+**Finding so far:** on 10 new questions it was never tuned on, the assistant got 9 right with Claude Opus 5.5 (36 cents) and 8 with Claude Haiku 5.5 (1 cent). Both gave confident but wrong totals for a player whose name is spelled two ways in the data.
 
-**So far:** with a simple check in the code, Claude Haiku 5.5 answered all 20 test questions correctly in three runs, at about 2 cents a run. Claude Opus 5.5 also got all 20, in one run with an earlier version, for 49 cents.
+**Status:** in progress. Next is fixing the two problems the new questions exposed.
 
 ## Question
 
@@ -21,11 +21,29 @@ Can an AI model answer plain-English NFL questions correctly by writing its own 
 | `schema.md` | Describes the tables to the model |
 | `db.py` | Runs one read-only `SELECT`, with a row and time limit |
 | `assistant.py` | Sends a question to Claude and runs the queries it asks for |
-| `questions.toml` | 20 test questions, two of which the data can't answer |
+| `questions.toml` | 20 questions used while improving the assistant |
+| `questions_fresh.toml` | 10 new questions, run once per model |
 | `check.py` | Grades replies, and checks the reference queries |
 | `evaluate.py` | Runs every question and saves each reply, query and cost in `results/` |
 
 ## Results
+
+### New questions
+
+Each model ran once, with the assistant unchanged since the last tuning run. A person graded the five questions marked `review` in `questions_fresh.toml`.
+
+| Question type | Opus 5.5 | Haiku 5.5 |
+| --- | --- | --- |
+| Multi-step stats | 4 of 4 | 4 of 4 |
+| Vague | 2 of 3 | 1 of 3 |
+| Trick | 3 of 3 | 3 of 3 |
+| **Total** | **9 of 10** | **8 of 10** |
+
+- Both models counted only "J.Allen" and missed the passes listed under "Jos.Allen", giving Josh Allen 212 regular-season passing touchdowns instead of 220.
+- One Haiku reply was cut off after two words.
+- Haiku's answer about Patrick Mahomes in 2015 was a close call. It said "0 interceptions", then explained that the data has no plays for him that year.
+
+### Questions used for tuning
 
 | Version | Model | Score by run |
 | --- | --- | --- |
@@ -40,8 +58,9 @@ Can an AI model answer plain-English NFL questions correctly by writing its own 
 
 ## Limitations
 
-- The assistant was improved on the same 20 questions it is scored on, so these scores may be too high for new questions.
-- Opus ran only once, with the first version.
+- The assistant was improved on the same 20 questions it is scored on, so those scores are too high for new questions.
+- The new test is 10 questions, run once per model, which is too few to say which model is better.
+- The new questions were drafted by an AI that had seen the assistant's earlier replies.
 - Replies sometimes include details from the model's memory. The grader doesn't catch these.
 - Player totals can differ slightly from official ones on plays with laterals.
 - The grader looks for expected names and numbers, so a reply could contain them and still be worded wrongly.

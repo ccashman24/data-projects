@@ -1,12 +1,15 @@
-"""Grade replies against questions.toml. Run `uv run python check.py` to check the questions themselves."""
+"""Grade replies. To check the questions themselves, run: uv run python check.py [questions_fresh.toml]"""
 
 import re
+import sys
 import tomllib
 from pathlib import Path
 
 from db import run_query
 
-QUESTIONS = tomllib.loads((Path(__file__).parent / "questions.toml").read_text())["question"]
+
+def load(name="questions.toml"):
+    return tomllib.loads((Path(__file__).parent / name).read_text())["question"]
 
 
 def contains(text, options):
@@ -30,8 +33,11 @@ def grade(question, reply, answered):
 
 
 if __name__ == "__main__":
-    bad = 0
-    for q in QUESTIONS:
+    bad, questions = 0, load(*sys.argv[1:2])
+    for q in questions:
+        if "review" in q:
+            print(f"  --  {q['id']} (graded by a person)")
+            continue
         if not q.get("answerable", True):
             print(f"  --  {q['id']} (should be declined)")
             continue
@@ -40,5 +46,5 @@ if __name__ == "__main__":
         problems = grade(q, reply, True)
         bad += bool(problems)
         print(f"{'FAIL' if problems else '  ok'}  {q['id']}: {reply} {problems or ''}")
-    print(f"\n{len(QUESTIONS)} questions, {bad} with a wrong expected answer")
+    print(f"\n{len(questions)} questions, {bad} with a wrong expected answer")
     raise SystemExit(bool(bad))

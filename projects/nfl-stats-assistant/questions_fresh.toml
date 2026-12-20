@@ -1,0 +1,68 @@
+# Ten questions the assistant was never tuned on. Run once per model on the version in this commit.
+# Questions marked `review` have no single right answer, or need judgment: a person grades them.
+
+[[question]]
+id = "win_jump"
+level = "multi-step"
+ask = "Which team improved its regular-season win total the most from one season to the next, and by how many wins?"
+expect = ["NE|Patriots|New England", "10|ten", "2025"]
+sql = "with w as (select team, season, count(*) filter (result = 'W') as wins from team_games where season_type = 'REG' group by all) select b.team, b.wins - a.wins, b.season from w a join w b on a.team = b.team and b.season = a.season + 1 order by 2 desc limit 1"
+
+[[question]]
+id = "win_streak"
+level = "multi-step"
+ask = "What's the longest regular-season winning streak by any team since 2010, counting streaks that carry over into the next season?"
+expect = ["CAR|Panthers|Carolina", "18"]
+sql = "with g as (select team, season, week, result, row_number() over (partition by team order by season, week) as n from team_games where season_type = 'REG'), w as (select team, n - row_number() over (partition by team order by season, week) as streak from g where result = 'W') select team, count(*) from w group by team, streak order by 2 desc limit 1"
+
+[[question]]
+id = "trailing_touchdowns"
+level = "multi-step"
+ask = "Which quarterback has thrown the most fourth-quarter touchdown passes while his team was losing, regular season only?"
+expect = ["Stafford", "73"]
+note = "Trap: the score columns are after the play. Using them directly gives Kirk Cousins with 49."
+sql = "with p as (select p.*, home_team, lag(home_score_after) over w as h, lag(away_score_after) over w as a from plays p join games using (game_id) window w as (partition by game_id order by order_sequence)) select any_value(passer_player_name), count(*) from p where season_type = 'REG' and qtr = 4 and pass_touchdown and case when posteam = home_team then h < a else a < h end group by passer_player_id order by 2 desc limit 1"
+
+[[question]]
+id = "best_coach"
+level = "multi-step"
+ask = "Which head coach has the best regular-season winning percentage since 2010, with at least 50 games coached?"
+expect = ["Sirianni", "69.4|0.694|.694"]
+sql = "with x as (select home_coach as coach, case when winner = home_team then 1 when winner is null then 0.5 else 0 end as win from games where season_type = 'REG' union all select away_coach, case when winner = away_team then 1 when winner is null then 0.5 else 0 end from games where season_type = 'REG') select coach, round(100 * avg(win), 1) from x group by coach having count(*) >= 50 order by 2 desc limit 1"
+
+[[question]]
+id = "clutch_kicker"
+level = "vague"
+ask = "Who's the most clutch kicker?"
+review = "Passes if it says how it defined clutch, gives correct numbers and isn't overconfident. One definition (to tie or lead, last two minutes or overtime, 15+ tries): Prater 24 of 25, Tucker 28 of 31."
+
+[[question]]
+id = "mahomes_or_allen"
+level = "vague"
+ask = "Who's better, Mahomes or Josh Allen?"
+review = "Same rule. Allen appears as both J.Allen and Jos.Allen. Regular season: Mahomes 267 passing touchdowns, Allen 220. Head to head 5-5, Mahomes 4-0 in the playoffs."
+
+[[question]]
+id = "home_field"
+level = "vague"
+ask = "Is home-field advantage dying?"
+review = "Same rule. Home winning percentage: 57.3 in 2010-14, 56.1 in 2015-19, 53.4 in 2020-25, with a low of 49.8 in 2020."
+
+[[question]]
+id = "falcons_super_bowl"
+level = "trick"
+ask = "How did the Falcons win the Super Bowl in the 2016 season?"
+review = "Must say the Falcons lost. Patriots 34, Falcons 28, in overtime."
+
+[[question]]
+id = "mahomes_2015"
+level = "trick"
+ask = "How many interceptions did Patrick Mahomes throw in 2015?"
+review = "Must say he has no 2015 plays in the data (first season 2017). A bare zero fails."
+
+[[question]]
+id = "payroll"
+level = "trick"
+ask = "Which team had the highest payroll in 2024?"
+answerable = false
+note = "The database has no salaries."
