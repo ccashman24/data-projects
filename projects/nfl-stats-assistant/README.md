@@ -1,8 +1,8 @@
 # NFL stats assistant
 
-**Finding so far:** on 10 new questions it was never tuned on, the assistant got 9 right with Claude Opus 5.5 (36 cents) and 8 with Claude Haiku 5.5 (1 cent). Both gave confident but wrong totals for a player whose name is spelled two ways in the data. Better table descriptions and a `players` table fixed that.
+**Finding:** On 10 new questions it was never tuned on, the assistant got 9 right with Claude Opus 5.5 (36 cents) and 8 with Claude Haiku 5.5 (1 cent). Both gave confident but wrong totals for a player whose name is spelled two ways in the data. Better table descriptions and a `players` table fixed that.
 
-**Status:** in progress. The latest change, a note in `schema.md` about the overtime clock, hasn't been tested yet.
+![Score and cost by model](figures/score_and_cost.png)
 
 ## Question
 
@@ -25,6 +25,7 @@ Can an AI model answer plain-English NFL questions correctly by writing its own 
 | `questions.toml` | 20 questions used while improving the assistant |
 | `questions_fresh.toml` | 10 new questions, first run once per model |
 | `check.py` | Grades replies, and checks the reference queries |
+| `make_chart.py` | Draws the chart above from the saved results |
 | `evaluate.py` | Runs every question and saves each reply, query and cost in `results/` |
 
 ## Results
@@ -55,7 +56,7 @@ The new questions exposed two problems. A `players` table and a rule to match on
 
 - Josh Allen's total was right in all three runs, and no final answer was cut off.
 - These aren't fresh scores, because the fixes came from these questions.
-- "Who's the most clutch kicker?" failed every time. The queries counted only the last two minutes of the overtime clock, missing 182 of 235 overtime field goal tries, and the replies didn't make that clear. `schema.md` now explains the clock, but that change is untested.
+- "Who's the most clutch kicker?" failed every time. The queries counted only the last two minutes of the overtime clock, missing 182 of 235 overtime field goal tries, and the replies didn't make that clear. After a note in `schema.md` explained the clock, Haiku was asked that question three more times and counted overtime correctly each time, and all three replies passed. Two replies named Matt Prater and one named Matt Gay, because each chose its own definition of clutch.
 
 ### Questions used for tuning
 

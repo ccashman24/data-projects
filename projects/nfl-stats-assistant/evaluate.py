@@ -18,6 +18,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--model", choices=PRICES, default="claude-opus-5-5")
 parser.add_argument("--budget", type=float, default=2.00, help="start no new question after spending this many dollars")
 parser.add_argument("--questions", default="questions.toml", help="which question file to run")
+parser.add_argument("--only", help="run just the question with this id")
 args = parser.parse_args()
 
 started = datetime.now()
@@ -28,7 +29,7 @@ run = {"model": args.model, "question_file": args.questions, "started": started.
        "questions": []}
 spent = 0.0
 
-for q in load(args.questions):
+for q in [q for q in load(args.questions) if args.only in (None, q["id"])]:
     if spent >= args.budget:
         print(f"Stopped: reached the ${args.budget:.2f} budget.")
         break
