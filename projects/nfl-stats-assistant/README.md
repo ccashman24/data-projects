@@ -1,8 +1,8 @@
 # NFL stats assistant
 
-**Finding so far:** on 10 new questions it was never tuned on, the assistant got 9 right with Claude Opus 5.5 (36 cents) and 8 with Claude Haiku 5.5 (1 cent). Both gave confident but wrong totals for a player whose name is spelled two ways in the data.
+**Finding so far:** on 10 new questions it was never tuned on, the assistant got 9 right with Claude Opus 5.5 (36 cents) and 8 with Claude Haiku 5.5 (1 cent). Both gave confident but wrong totals for a player whose name is spelled two ways in the data. Better table descriptions and a `players` table fixed that.
 
-**Status:** in progress. Next is fixing the two problems the new questions exposed.
+**Status:** in progress. The latest change, a note in `schema.md` about the overtime clock, hasn't been tested yet.
 
 ## Question
 
@@ -10,25 +10,26 @@ Can an AI model answer plain-English NFL questions correctly by writing its own 
 
 ## Data
 
-[nflverse](https://github.com/nflverse/nflverse-data) play-by-play, 2010 to 2025 seasons including playoffs (4,363 games), licensed CC BY 4.0. It reuses the files downloaded for [NFL safe leads](../nfl-safe-lead/). Betting lines are left out.
+[nflverse](https://github.com/nflverse/nflverse-data) play-by-play, 2010 to 2025 seasons including playoffs (4,363 games), licensed CC BY 4.0. The player list supplies full names. It reuses the play-by-play files downloaded for [NFL safe leads](../nfl-safe-lead/). Betting lines are left out.
 
 ## How it works
 
 | File | Job |
 | --- | --- |
-| `sql/build_db.sql`, `build_db.py` | Build three tables: `games`, `team_games`, `plays` |
+| `get_data.sh` | Downloads the play-by-play files and player list |
+| `sql/build_db.sql`, `build_db.py` | Build four tables: `games`, `team_games`, `plays`, `players` |
 | `instructions.md` | Tells the model how to answer |
 | `schema.md` | Describes the tables to the model |
 | `db.py` | Runs one read-only `SELECT`, with a row and time limit |
 | `assistant.py` | Sends a question to Claude and runs the queries it asks for |
 | `questions.toml` | 20 questions used while improving the assistant |
-| `questions_fresh.toml` | 10 new questions, run once per model |
+| `questions_fresh.toml` | 10 new questions, first run once per model |
 | `check.py` | Grades replies, and checks the reference queries |
 | `evaluate.py` | Runs every question and saves each reply, query and cost in `results/` |
 
 ## Results
 
-### New questions
+### New questions, before any fixes
 
 Each model ran once, with the assistant unchanged since the last tuning run. A person graded the five questions marked `review` in `questions_fresh.toml`.
 
@@ -42,6 +43,19 @@ Each model ran once, with the assistant unchanged since the last tuning run. A p
 - Both models counted only "J.Allen" and missed the passes listed under "Jos.Allen", giving Josh Allen 212 regular-season passing touchdowns instead of 220.
 - One Haiku reply was cut off after two words.
 - Haiku's answer about Patrick Mahomes in 2015 was a close call. It said "0 interceptions", then explained that the data has no plays for him that year.
+
+### After the fixes
+
+The new questions exposed two problems. A `players` table and a rule to match on player ID fixed the name problem: 99 players appear under more than one spelling. `assistant.py` now also sends back replies that are cut off. Haiku then ran all 30 questions three times:
+
+| Questions | Haiku 5.5, by run |
+| --- | --- |
+| First 20 | 20, 20, 20 |
+| New 10 | 9, 9, 9 |
+
+- Josh Allen's total was right in all three runs, and no final answer was cut off.
+- These aren't fresh scores, because the fixes came from these questions.
+- "Who's the most clutch kicker?" failed every time. The queries counted only the last two minutes of the overtime clock, missing 182 of 235 overtime field goal tries, and the replies didn't make that clear. `schema.md` now explains the clock, but that change is untested.
 
 ### Questions used for tuning
 
@@ -68,7 +82,7 @@ Each model ran once, with the assistant unchanged since the last tuning run. A p
 
 ## Reproduce
 
-    sh ../nfl-safe-lead/get_data.sh
+    sh get_data.sh
     uv run python build_db.py
     uv run python check.py
     uv run python assistant.py "Who ran for the most yards in 2020?"

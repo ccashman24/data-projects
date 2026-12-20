@@ -1,4 +1,4 @@
--- Turns nflverse play-by-play into three tidy tables. Betting lines are left out.
+-- Turns nflverse play-by-play into tidy tables. Betting lines are left out.
 create temp view pbp as
 select * from read_parquet('../nfl-safe-lead/data/raw/play_by_play_*.parquet', union_by_name = true);
 
@@ -51,3 +51,24 @@ select
     kicker_player_id, kicker_player_name, field_goal_result, kick_distance::int as kick_distance,
     epa
 from pbp;
+
+-- One row per player who passed, ran, was targeted or kicked. Names in plays are short and
+-- their spelling varies, so this gives each ID one full name and enough detail to tell namesakes apart.
+create or replace table players as
+with appearances as (
+    select passer_player_id as player_id, season, posteam from plays
+    union all select rusher_player_id, season, posteam from plays
+    union all select receiver_player_id, season, posteam from plays
+    union all select kicker_player_id, season, posteam from plays
+)
+select
+    a.player_id,
+    any_value(p.display_name) as full_name,
+    any_value(p.position) as position,
+    min(a.season) as first_season,
+    max(a.season) as last_season,
+    string_agg(distinct a.posteam, ', ' order by a.posteam) as teams
+from appearances a
+left join read_parquet('data/raw/players.parquet') p on p.gsis_id = a.player_id
+where a.player_id is not null
+group by a.player_id;

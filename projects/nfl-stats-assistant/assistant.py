@@ -19,6 +19,8 @@ MAX_STEPS = 10  # most times we'll call Claude for one question
 NO_QUERY = ("You replied without running a query. Use query_database now, then answer the question. "
             "If you think the data can't answer it, run a query that confirms that.")
 
+UNFINISHED = "Your last reply was cut off partway through. Send the complete answer."
+
 # Dollars per million tokens (input, output), from Anthropic's price list
 PRICES = {
     "claude-opus-5-5": (4.00, 20.00),
@@ -63,7 +65,7 @@ class Reply:
     answered: bool = False
     error: str = ""  # set when the run failed, so a failure never looks like "not in the data"
     queries: list = field(default_factory=list)
-    sent_back: int = 0  # times it tried to finish without running a query
+    sent_back: int = 0  # times its final reply was rejected: no query run, or cut off
     cost: float = 0.0
 
 
@@ -77,6 +79,11 @@ def run_tool(sql):
     if cut_off:
         lines.append(f"(only the first {len(rows)} rows are shown)")
     return "\n".join(lines), False
+
+
+def is_complete(answer):
+    """A finished reply ends with sentence punctuation, perhaps inside a quote or bracket."""
+    return answer.rstrip().rstrip("\"')]”’*").endswith((".", "!", "?"))
 
 
 def ask(question, model="claude-opus-5-5", client=None, show=lambda text: None):
@@ -106,6 +113,11 @@ def ask(question, model="claude-opus-5-5", client=None, show=lambda text: None):
             continue
         if response.stop_reason == "end_turn":
             final = json.loads(next(b.text for b in response.content if b.type == "text"))
+            if not is_complete(final["answer"]) and reply.sent_back < 3:
+                reply.sent_back += 1
+                messages.append({"role": "assistant", "content": response.content})
+                messages.append({"role": "user", "content": UNFINISHED})
+                continue
             reply.answer, reply.answered = final["answer"], final["answered"]
             return reply
 

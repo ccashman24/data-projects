@@ -10,7 +10,7 @@ final, temp = Path("data/processed/nfl.duckdb"), Path("data/processed/build.duck
 temp.unlink(missing_ok=True)
 with duckdb.connect(str(temp)) as con:
     con.execute(Path("sql/build_db.sql").read_text())
-    for table in ("games", "team_games", "plays"):
+    for table in ("games", "team_games", "plays", "players"):
         rows = con.execute(f"select count(*) from {table}").fetchone()[0]
         print(f"{table:12}{rows:>9,} rows")
 temp.replace(final)
