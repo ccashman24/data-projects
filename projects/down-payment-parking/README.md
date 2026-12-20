@@ -21,9 +21,9 @@ If you're saving for a house and need the money in 1 to 5 years, how often would
 4. dbt tests check for missing months, bad values, incomplete periods and sources that have stopped updating.
 5. Evidence turns the final tables into an interactive dashboard.
 
-## Automatic refresh
+## Refresh
 
-[A GitHub Actions job](../../.github/workflows/refresh-down-payment-parking.yml) runs every weekday evening. It downloads both sources, rebuilds the models and runs the tests. If the data or code has changed, it rebuilds the dashboard and publishes it to GitHub Pages. If anything fails, the live page stays as it was.
+[A GitHub Actions job](../../.github/workflows/refresh-down-payment-parking.yml) runs when the project's code changes or when it's started by hand from the Actions tab. Until December 19, 2026 it was also scheduled for every weekday evening. It downloads both sources, rebuilds the models and runs the tests. If the data or code has changed, it rebuilds the dashboard and publishes it to GitHub Pages. If anything fails, the live page stays as it was.
 
 ## Limitations
 

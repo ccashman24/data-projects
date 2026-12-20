@@ -113,7 +113,7 @@ order by years, strategy
   seriesOrder={['Stocks', 'Half and half']}
 />
 
-## What T-bills pay today
+## What T-bills paid at the last update
 
 ```sql rates_today
 select
@@ -206,4 +206,4 @@ The dashed line is the <Value data={replay} column=put_in fmt=usd0/> you'd have 
 select max(end_month) as newest from market.saving_windows
 ```
 
-Sources: US Treasury daily bill rates, and the Kenneth R. French Data Library's Fama/French factors, with <Value data={coverage} column=newest fmt="mmmm yyyy"/> as the newest month. The page checks for new data every weekday evening.
+Sources: US Treasury daily bill rates, and the Kenneth R. French Data Library's Fama/French factors, with <Value data={coverage} column=newest fmt="mmmm yyyy"/> as the newest month. The page no longer updates on a schedule.

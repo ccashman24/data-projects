@@ -1,9 +1,9 @@
 name: Refresh down payment parking
 
 on:
-  schedule:
-    # Weekdays at 23:37 UTC, after Treasury posts the day's rates
-    - cron: "37 23 * * 1-5"
+  # The weekday schedule is off. To bring it back, add under `on:`
+  #   schedule:
+  #     - cron: "37 23 * * 1-5"  # after Treasury posts the day's rates
   workflow_dispatch:
   push:
     branches: [main]
