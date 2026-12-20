@@ -1,0 +1,50 @@
+"""Run every test question, grade the replies and save the details. This costs money.
+
+Run: uv run python evaluate.py [--model claude-haiku-5-5] [--budget 2.00]
+"""
+
+import argparse
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+
+import anthropic
+
+from assistant import HERE, PRICES, Reply, ask
+from check import QUESTIONS, grade
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--model", choices=PRICES, default="claude-opus-5-5")
+parser.add_argument("--budget", type=float, default=2.00, help="start no new question after spending this many dollars")
+args = parser.parse_args()
+
+started = datetime.now()
+out = HERE / "results" / f"{started:%Y-%m-%d_%H%M%S}_{args.model}.json"
+out.parent.mkdir(exist_ok=True)
+run = {"model": args.model, "started": started.isoformat(timespec="seconds"),
+       "instructions": (HERE / "instructions.md").read_text(), "schema": (HERE / "schema.md").read_text(),
+       "questions": []}
+spent = 0.0
+
+for q in QUESTIONS:
+    if spent >= args.budget:
+        print(f"Stopped: reached the ${args.budget:.2f} budget.")
+        break
+    clock = time.time()
+    try:
+        r = ask(q["ask"], args.model)
+    except anthropic.APIError as e:
+        r = Reply(error=f"API error: {e}")
+    spent += r.cost
+    problems = [r.error] if r.error else grade(q, r.answer, r.answered)
+    run["questions"].append({
+        "id": q["id"], "level": q["level"], "ask": q["ask"], "passed": not problems, "problems": problems,
+        "answered": r.answered, "answer": r.answer, "queries": r.queries, "sent_back": r.sent_back,
+        "cost": round(r.cost, 5), "seconds": round(time.time() - clock, 1)})
+    out.write_text(json.dumps(run, indent=2))  # saved after every question, so a crash loses nothing
+    print(f"{'FAIL' if problems else 'pass'}  {q['level']:12}{q['id']:27}{len(r.queries)} queries  ${r.cost:.3f}  {'; '.join(problems)}", flush=True)
+
+done = run["questions"]
+print(f"\n{sum(d['passed'] for d in done)} of {len(done)} passed, about ${spent:.2f}, {sum(d['seconds'] for d in done):.0f} seconds")
+print(f"Details: {out.relative_to(HERE)}")

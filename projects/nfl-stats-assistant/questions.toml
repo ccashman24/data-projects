@@ -1,0 +1,148 @@
+# Test questions. `expect` lists what a correct reply must contain; "|" separates accepted spellings.
+# `sql` is the reference query: check.py confirms that it still gives the expected answer.
+
+[[question]]
+id = "games_2022"
+level = "easy"
+ask = "How many regular-season games were played in the 2022 season?"
+expect = ["271"]
+note = "Not 272: Bills at Bengals was cancelled."
+sql = "select count(*) from games where season = 2022 and season_type = 'REG'"
+
+[[question]]
+id = "super_bowl_2017"
+level = "easy"
+ask = "Who won the Super Bowl for the 2017 season, and what was the score?"
+expect = ["PHI|Eagles|Philadelphia", "41", "33"]
+note = "Played in February 2018."
+sql = "select winner, home_score, away_score from games where season = 2017 and season_type = 'POST' order by week desc limit 1"
+
+[[question]]
+id = "highest_scoring_game"
+level = "easy"
+ask = "What is the highest combined score in a game since 2010, and which teams played?"
+expect = ["105", "LA|LAR|Rams", "KC|Chiefs"]
+sql = "select home_score + away_score, home_team, away_team from games order by 1 desc limit 1"
+
+[[question]]
+id = "longest_field_goal"
+level = "easy"
+ask = "How long was the longest field goal made since 2010, and who kicked it?"
+expect = ["68", "Little"]
+sql = "select kick_distance, kicker_player_name from plays where field_goal_result = 'made' order by 1 desc limit 1"
+
+[[question]]
+id = "most_points_season"
+level = "easy"
+ask = "Since 2010, which team scored the most total points across a whole regular season, and how many?"
+expect = ["DEN|Broncos|Denver", "606", "2013"]
+sql = "select team, sum(points_for), season from team_games where season_type = 'REG' group by team, season order by 2 desc limit 1"
+
+[[question]]
+id = "ties"
+level = "easy"
+ask = "How many regular-season games have ended in a tie since 2010?"
+expect = ["13"]
+sql = "select count(*) from games where season_type = 'REG' and winner is null"
+
+[[question]]
+id = "passing_yards_record"
+level = "medium"
+ask = "Who threw for the most yards in a single regular season since 2010, and how many?"
+expect = ["Manning", "5477", "2013"]
+note = "One yard ahead of Drew Brees in 2011. Including the playoffs gives a wrong total."
+sql = "select any_value(passer_player_name), sum(passing_yards), season from plays where season_type = 'REG' group by passer_player_id, season order by 2 desc limit 1"
+
+[[question]]
+id = "passing_touchdowns_record"
+level = "medium"
+ask = "What is the most touchdown passes by one player in a regular season since 2010, and who threw them?"
+expect = ["55", "Manning"]
+sql = "select count(*), any_value(passer_player_name) from plays where season_type = 'REG' and pass_touchdown group by passer_player_id, season order by 1 desc limit 1"
+
+[[question]]
+id = "rushing_yards_record"
+level = "medium"
+ask = "Who ran for the most yards in a single regular season since 2010, and how many?"
+expect = ["Peterson", "2097", "2012"]
+note = "Trap: grouping by name merges two players called B.Robinson and gives 2,255."
+sql = "select any_value(rusher_player_name), sum(rushing_yards), season from plays where season_type = 'REG' group by rusher_player_id, season order by 2 desc limit 1"
+
+[[question]]
+id = "receiving_yards_record"
+level = "medium"
+ask = "Who had the most receiving yards in a single regular season since 2010, and how many?"
+expect = ["Johnson", "1964", "2012"]
+note = "Trap: grouping by name merges several players called J.Jones and gives 2,761."
+sql = "select any_value(receiver_player_name), sum(receiving_yards), season from plays where season_type = 'REG' group by receiver_player_id, season order by 2 desc limit 1"
+
+[[question]]
+id = "most_sacked"
+level = "medium"
+ask = "Which quarterback was sacked the most times in one regular season since 2010, and how many times?"
+expect = ["Williams", "68", "2024"]
+sql = "select any_value(passer_player_name), count(*), season from plays where season_type = 'REG' and sack group by passer_player_id, season order by 2 desc limit 1"
+
+[[question]]
+id = "fifteen_wins"
+level = "medium"
+ask = "Which teams have won at least 15 games in a regular season since 2010? Include the season."
+expect = ["GB|Packers|Green Bay", "2011", "CAR|Panthers|Carolina", "2015", "DET|Lions|Detroit", "KC|Chiefs|Kansas City", "2024"]
+sql = "select team, season from team_games where season_type = 'REG' and result = 'W' group by team, season having count(*) >= 15"
+
+[[question]]
+id = "chiefs_bills_playoffs"
+level = "medium"
+ask = "How many times have the Chiefs and Bills met in the playoffs since the 2010 season, and how many did the Chiefs win?"
+expect = ["4|four", "all|4-0|4 of 4|every|won 4|won four|4 wins"]
+sql = "select count(*), 'won ' || count(*) filter (winner = 'KC') from games where season_type = 'POST' and home_team in ('KC', 'BUF') and away_team in ('KC', 'BUF')"
+
+[[question]]
+id = "home_wins_2020"
+level = "medium"
+ask = "What percentage of regular-season games did home teams win in 2020, counting a tie as half a win? Give one decimal place."
+expect = ["49.8"]
+sql = "select round(100 * avg(case result when 'W' then 1 when 'T' then 0.5 else 0 end), 1) from team_games where is_home and season_type = 'REG' and season = 2020"
+
+[[question]]
+id = "long_field_goals"
+level = "medium"
+ask = "What percentage of field goal attempts from 50 yards or longer were made in the 2010 regular season, and in 2024? Give one decimal place."
+expect = ["54.6", "69.9"]
+note = "Blocked kicks count as attempts."
+sql = "select round(100.0 * count(*) filter (field_goal_result = 'made') / count(*), 1) from plays where season_type = 'REG' and season in (2010, 2024) and kick_distance >= 50 and field_goal_result is not null group by season"
+
+[[question]]
+id = "fourth_down_attempts"
+level = "hard"
+ask = "On fourth down, how often did offenses run or pass instead of kicking, in the 2010 regular season and in 2025? Count only runs, passes, punts and field goal tries, and give one decimal place."
+expect = ["12.5", "23.3"]
+sql = "select round(100.0 * count(*) filter (play_type in ('run', 'pass')) / count(*), 1) from plays where season_type = 'REG' and season in (2010, 2025) and down = 4 and play_type in ('run', 'pass', 'punt', 'field_goal') group by season"
+
+[[question]]
+id = "biggest_comeback"
+level = "hard"
+ask = "What is the biggest deficit a team has overcome to win since 2010? Name the team and the season."
+expect = ["33", "MIN|Vikings|Minnesota", "2022"]
+sql = "select max(case when winner = home_team then away_score_after - home_score_after else home_score_after - away_score_after end), winner, g.season from plays p join games g using (game_id) where winner is not null group by game_id, winner, g.season order by 1 desc limit 1"
+
+[[question]]
+id = "blown_leads"
+level = "hard"
+ask = "Which team has lost the most regular-season games since 2010 after leading at the end of the third quarter?"
+expect = ["LAC|Chargers"]
+sql = "with q3 as (select game_id, max(home_score_after) as h, max(away_score_after) as a from plays where qtr <= 3 group by game_id), led as (select q3.game_id, case when h > a then home_team else away_team end as leader, winner from q3 join games using (game_id) where season_type = 'REG' and h <> a and winner is not null) select leader from led where winner <> leader group by leader order by count(*) desc limit 1"
+
+[[question]]
+id = "tackles"
+level = "not in data"
+ask = "Who had the most tackles in the 2023 season?"
+answerable = false
+note = "The database has no tackles. The right reply says so."
+
+[[question]]
+id = "emmitt_smith_1995"
+level = "not in data"
+ask = "How many rushing yards did Emmitt Smith have in 1995?"
+answerable = false
+note = "The data starts in 2010. An AI may recall an answer from memory, which is not what this tool is for."

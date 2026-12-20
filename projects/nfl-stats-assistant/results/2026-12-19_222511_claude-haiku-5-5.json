@@ -1,0 +1,299 @@
+{
+  "model": "claude-haiku-5-5",
+  "started": "2026-12-19T22:25:11",
+  "instructions": "You are an NFL stats assistant. You help football fans who are curious about the numbers but don't write SQL.\n\nAnswer each question by querying the NFL database described below. Every number in your answer must come from a query you ran for this question, not from memory, even when you're sure you know it.\n\nThe database covers the 2010 to 2025 seasons. If it can't answer the question, because the season or the statistic isn't there, say so and explain what's missing. Don't offer a figure from memory instead.\n\nIf a question is vague, choose the most common meaning and state what you assumed. A \"season\" means the regular season unless the question mentions the playoffs. A season is named for the year it starts, so the Super Bowl played in February 2018 belongs to the 2017 season.\n\nBefore you answer, check that the result makes sense for an NFL game or season. If a number looks too high or too low, find out why before you report it.\n\nAnswer in one to three sentences, with the answer first. Give the player's or team's name, the number and the season. Don't show SQL unless asked.\n",
+  "schema": "# NFL database\n\nPlay-by-play data from nflverse: every game from the 2010 to 2025 seasons, playoffs included. DuckDB SQL.\n\n## games (one row per game)\ngame_id, season, season_type ('REG' or 'POST'), week, game_date, home_team, away_team, home_score, away_score, winner (null for a tie), went_to_overtime, stadium, roof ('outdoors', 'dome', 'closed', 'open'), home_coach, away_coach\n\n## team_games (two rows per game, one for each team)\ngame_id, season, season_type, week, team, opponent, is_home, points_for, points_against, result ('W', 'L', 'T')\n\n## plays (one row per play)\n- Game: game_id, play_id, order_sequence, season, season_type, week\n- Situation before the snap: qtr (5 and up is overtime), game_seconds_remaining, posteam (offense), defteam, down, ydstogo, yardline_100 (yards to the opponent's end zone)\n- What happened: play_type ('pass', 'run', 'punt', 'field_goal', 'kickoff', 'extra_point', 'qb_kneel', 'qb_spike', 'no_play'), description, yards_gained, home_score_after, away_score_after, epa\n- True/false: complete_pass, incomplete_pass, interception, sack, fumble_lost, pass_touchdown, rush_touchdown, first_down, penalty, two_point_attempt\n- Passing: passer_player_id, passer_player_name, passing_yards\n- Rushing: rusher_player_id, rusher_player_name, rushing_yards\n- Receiving: receiver_player_id, receiver_player_name, receiving_yards\n- Kicking: kicker_player_id, kicker_player_name, field_goal_result ('made', 'missed', 'blocked'), kick_distance\n",
+  "questions": [
+    {
+      "id": "games_2022",
+      "level": "easy",
+      "ask": "How many regular-season games were played in the 2022 season?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The database shows 271 regular-season games in 2022, not the usual full count. Buffalo and Cincinnati each have only 16 games in the data instead of 17, and their Week 17 matchup is missing entirely. That game was suspended after Damar Hamlin's injury and was never completed, which explains the gap; this context comes from outside the database.",
+      "queries": [
+        "SELECT COUNT(*) AS games FROM games WHERE season = 2022 AND season_type = 'REG'",
+        "SELECT week, COUNT(*) AS games, COUNT(DISTINCT game_id) AS distinct_ids FROM games WHERE season = 2022 AND season_type = 'REG' GROUP BY week ORDER BY week",
+        "SELECT COUNT(DISTINCT team) AS teams, COUNT(*) AS rows FROM team_games WHERE season = 2022 AND season_type = 'REG'",
+        "SELECT team, COUNT(*) AS games FROM team_games WHERE season = 2022 AND season_type = 'REG' GROUP BY team HAVING COUNT(*) <> 17 ORDER BY team",
+        "SELECT game_id, season, week, home_team, away_team FROM games WHERE season = 2022 AND season_type = 'REG' AND (home_team IN ('BUF','CIN') OR away_team IN ('BUF','CIN')) ORDER BY week",
+        "SELECT DISTINCT game_id, week, posteam, defteam FROM plays WHERE season = 2022 AND season_type = 'REG' AND (posteam IN ('BUF','CIN') AND defteam IN ('BUF','CIN')) ORDER BY week"
+      ],
+      "cost": 0.00211,
+      "seconds": 10.5
+    },
+    {
+      "id": "super_bowl_2017",
+      "level": "easy",
+      "ask": "Who won the Super Bowl for the 2017 season, and what was the score?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The Philadelphia Eagles won Super Bowl LII, the final game of the 2017 season, beating the New England Patriots 41-33 on February 4, 2018. I assumed the Super Bowl is the last playoff game of the season, and the database confirms it's the latest postseason game for 2017.",
+      "queries": [
+        "SELECT game_id, game_date, home_team, away_team, home_score, away_score, winner, week FROM games WHERE season = 2017 AND season_type = 'POST' ORDER BY game_date DESC LIMIT 1"
+      ],
+      "cost": 0.00053,
+      "seconds": 3.0
+    },
+    {
+      "id": "highest_scoring_game",
+      "level": "easy",
+      "ask": "What is the highest combined score in a game since 2010, and which teams played?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The highest combined score since 2010 is 105 points, in the 2018 regular-season Week 11 game (November 19, 2018) when the Los Angeles Rams beat the Kansas City Chiefs 54-51. The next highest was 101 points (New Orleans 52, NY Giants 49) in 2015.",
+      "queries": [
+        "SELECT game_id, season, season_type, week, game_date, home_team, away_team, home_score, away_score, home_score + away_score AS total FROM games WHERE home_score IS NOT NULL AND away_score IS NOT NULL ORDER BY total DESC LIMIT 5"
+      ],
+      "cost": 0.00054,
+      "seconds": 2.9
+    },
+    {
+      "id": "longest_field_goal",
+      "level": "easy",
+      "ask": "How long was the longest field goal made since 2010, and who kicked it?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The longest made field goal since 2010 was 68 yards, kicked by C. Little (Cam Little) for the Jacksonville Jaguars against the Las Vegas Raiders in Week 9 of the 2025 regular season. The next longest were his own 67-yarder in Week 18 of 2025 and J. Tucker's 66-yarder for Baltimore in 2021.",
+      "queries": [
+        "SELECT kicker_player_name, kick_distance, season, season_type, week, posteam, defteam, game_id FROM plays WHERE field_goal_result = 'made' AND kick_distance IS NOT NULL ORDER BY kick_distance DESC LIMIT 5",
+        "SELECT COUNT(*) AS made_68_plus FROM plays WHERE field_goal_result = 'made' AND kick_distance >= 68"
+      ],
+      "cost": 0.001,
+      "seconds": 5.1
+    },
+    {
+      "id": "most_points_season",
+      "level": "easy",
+      "ask": "Which team scored the most points in a regular season since 2010, and how many?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The Denver Broncos scored the most points in a regular season since 2010, with 606 in 2013 over 16 games. If you meant a single game, Miami scored 70 against Denver in Week 3 of the 2023 season.",
+      "queries": [
+        "SELECT team, season, week, opponent, points_for, points_against FROM team_games WHERE season_type = 'REG' ORDER BY points_for DESC LIMIT 5",
+        "SELECT team, season, SUM(points_for) AS total_points, COUNT(*) AS games FROM team_games WHERE season_type = 'REG' GROUP BY team, season ORDER BY total_points DESC LIMIT 5"
+      ],
+      "cost": 0.00084,
+      "seconds": 3.4
+    },
+    {
+      "id": "ties",
+      "level": "easy",
+      "ask": "How many regular-season games have ended in a tie since 2010?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "There have been 13 regular-season games that ended in a tie from the 2010 through 2025 seasons. This counts regular-season games with no winner and equal final scores.",
+      "queries": [
+        "SELECT COUNT(*) AS ties FROM games WHERE season_type = 'REG' AND winner IS NULL AND season BETWEEN 2010 AND 2025 AND home_score = away_score"
+      ],
+      "cost": 0.00051,
+      "seconds": 2.4
+    },
+    {
+      "id": "passing_yards_record",
+      "level": "medium",
+      "ask": "Who threw for the most yards in a single regular season since 2010, and how many?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Peyton Manning threw for 5,477 yards in the 2013 regular season, the most by any passer since 2010 in this database. Denver's Manning finished just one yard ahead of Drew Brees, who had 5,476 in 2011.",
+      "queries": [
+        "SELECT passer_player_name, season, SUM(passing_yards) AS pass_yards, COUNT(DISTINCT game_id) AS games FROM plays WHERE season_type = 'REG' AND passer_player_name IS NOT NULL AND passing_yards IS NOT NULL GROUP BY passer_player_name, season ORDER BY pass_yards DESC LIMIT 5"
+      ],
+      "cost": 0.00058,
+      "seconds": 2.5
+    },
+    {
+      "id": "passing_touchdowns_record",
+      "level": "medium",
+      "ask": "What is the most touchdown passes by one player in a regular season since 2010, and who threw them?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Peyton Manning threw 55 touchdown passes in the 2013 regular season, the most by any player in a regular season since 2010 according to the database. Next came Patrick Mahomes with 50 in 2018 and Aaron Rodgers with 48 in 2020. I counted passing touchdowns by passer across regular-season plays only, excluding the playoffs.",
+      "queries": [
+        "SELECT passer_player_id, MAX(passer_player_name) AS passer, season, COUNT(*) AS pass_tds FROM plays WHERE season_type = 'REG' AND pass_touchdown = 1 AND passer_player_id IS NOT NULL GROUP BY passer_player_id, season ORDER BY pass_tds DESC LIMIT 5",
+        "SELECT 1"
+      ],
+      "cost": 0.00082,
+      "seconds": 4.4
+    },
+    {
+      "id": "rushing_yards_record",
+      "level": "medium",
+      "ask": "Who ran for the most yards in a single regular season since 2010, and how many?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Adrian Peterson ran for the most yards in a single regular season since 2010, with 2,097 rushing yards in the 2012 season. The next highest were Derrick Henry with 2,027 in 2020 and Saquon Barkley with 2,005 in 2024.",
+      "queries": [
+        "SELECT rusher_player_name, rusher_player_id, season, SUM(rushing_yards) AS rush_yards FROM plays WHERE season_type = 'REG' AND rusher_player_id IS NOT NULL GROUP BY rusher_player_name, rusher_player_id, season ORDER BY rush_yards DESC LIMIT 5"
+      ],
+      "cost": 0.00059,
+      "seconds": 2.5
+    },
+    {
+      "id": "receiving_yards_record",
+      "level": "medium",
+      "ask": "Who had the most receiving yards in a single regular season since 2010, and how many?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Calvin Johnson of the Detroit Lions had the most receiving yards in a single regular season since 2010, with 1,964 in the 2012 season. The next highest were Cooper Kupp with 1,947 in 2021 and Julio Jones with 1,871 in 2015.",
+      "queries": [
+        "SELECT receiver_player_name, receiver_player_id, season, SUM(receiving_yards) AS rec_yards FROM plays WHERE season_type = 'REG' AND receiver_player_id IS NOT NULL AND receiving_yards IS NOT NULL GROUP BY receiver_player_name, receiver_player_id, season ORDER BY rec_yards DESC LIMIT 5"
+      ],
+      "cost": 0.0006,
+      "seconds": 3.0
+    },
+    {
+      "id": "most_sacked",
+      "level": "medium",
+      "ask": "Which quarterback was sacked the most times in one regular season since 2010, and how many times?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Caleb Williams (listed as C.Williams) was sacked 68 times in the 2024 regular season, the most by any quarterback in a single regular season since 2010. That works out to about four sacks per game over 17 games, which fits the Chicago Bears' struggles that year.",
+      "queries": [
+        "SELECT passer_player_name, season, COUNT(*) AS sacks FROM plays WHERE sack = true AND season_type = 'REG' AND passer_player_name IS NOT NULL GROUP BY passer_player_name, season ORDER BY sacks DESC LIMIT 10"
+      ],
+      "cost": 0.00071,
+      "seconds": 5.0
+    },
+    {
+      "id": "fifteen_wins",
+      "level": "medium",
+      "ask": "Which teams have won at least 15 games in a regular season since 2010? Include the season.",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Four team-seasons reached at least 15 regular-season wins since 2010: Green Bay in 2011 (15 wins), Carolina in 2015 (15 wins), Kansas City in 2024 (15 wins), and Detroit in 2024 (15 wins).",
+      "queries": [
+        "SELECT team, season, COUNT(*) AS wins FROM team_games WHERE season_type = 'REG' AND result = 'W' GROUP BY team, season HAVING COUNT(*) >= 15 ORDER BY wins DESC, season"
+      ],
+      "cost": 0.00051,
+      "seconds": 2.2
+    },
+    {
+      "id": "chiefs_bills_playoffs",
+      "level": "medium",
+      "ask": "How many times have the Chiefs and Bills met in the playoffs since the 2010 season, and how many did the Chiefs win?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The Chiefs and Bills have met 4 times in the playoffs since 2010, and the Chiefs won all 4: 38-24 in the 2020 season (AFC Divisional, January 2021), 42-36 in 2021 (AFC Divisional, January 2022), 27-24 in 2023 (AFC Divisional, January 2024), and 32-29 in 2024 (AFC Divisional, January 2025). Seasons are named for the year they start, so the playoff games are grouped under the season that began the previous year.",
+      "queries": [
+        "SELECT season, week, game_date, home_team, away_team, home_score, away_score, winner FROM games WHERE season_type = 'POST' AND ((home_team = 'KC' AND away_team = 'BUF') OR (home_team = 'BUF' AND away_team = 'KC')) ORDER BY game_date",
+        "SELECT COUNT(*) AS meetings, SUM(CASE WHEN winner = 'KC' THEN 1 ELSE 0 END) AS kc_wins FROM games WHERE season_type = 'POST' AND ((home_team = 'KC' AND away_team = 'BUF') OR (home_team = 'BUF' AND away_team = 'KC'))"
+      ],
+      "cost": 0.00093,
+      "seconds": 4.1
+    },
+    {
+      "id": "home_wins_2020",
+      "level": "medium",
+      "ask": "What percentage of regular-season games did home teams win in 2020, counting a tie as half a win? Give one decimal place.",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Home teams won 49.8% of the 256 regular-season games in 2020, counting the one tie as half a win (127.5 adjusted wins).",
+      "queries": [
+        "SELECT COUNT(*) AS games, SUM(CASE WHEN home_score > away_score THEN 1 WHEN home_score = away_score THEN 0.5 ELSE 0 END) AS home_wins_adj, ROUND(100.0 * SUM(CASE WHEN home_score > away_score THEN 1 WHEN home_score = away_score THEN 0.5 ELSE 0 END) / COUNT(*), 1) AS home_win_pct, SUM(CASE WHEN home_score = away_score THEN 1 ELSE 0 END) AS ties FROM games WHERE season = 2020 AND season_type = 'REG' AND home_score IS NOT NULL AND away_score IS NOT NULL"
+      ],
+      "cost": 0.00067,
+      "seconds": 4.2
+    },
+    {
+      "id": "long_field_goals",
+      "level": "medium",
+      "ask": "What percentage of field goal attempts from 50 yards or longer were made in the 2010 regular season, and in 2024? Give one decimal place.",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "Field goals of 50 yards or longer were made at 54.6% in the 2010 regular season (59 of 108) and 69.9% in the 2024 regular season (195 of 279). I counted blocked kicks as attempts, and I used only regular-season plays.",
+      "queries": [
+        "SELECT season, COUNT(*) AS attempts, SUM(CASE WHEN field_goal_result='made' THEN 1 ELSE 0 END) AS made, ROUND(100.0*SUM(CASE WHEN field_goal_result='made' THEN 1 ELSE 0 END)/COUNT(*),1) AS pct FROM plays WHERE play_type='field_goal' AND season_type='REG' AND season IN (2010,2024) AND kick_distance>=50 AND field_goal_result IS NOT NULL GROUP BY season ORDER BY season"
+      ],
+      "cost": 0.00064,
+      "seconds": 3.9
+    },
+    {
+      "id": "fourth_down_attempts",
+      "level": "hard",
+      "ask": "On fourth down, how often did offenses run or pass instead of kicking, in the 2010 regular season and in 2025? Count only runs, passes, punts and field goal tries, and give one decimal place.",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "On fourth downs in regular-season games, offenses ran or passed instead of punting or attempting a field goal on 12.5% of plays in 2010 (481 of 3,840) and 23.3% in 2025 (882 of 3,793). I counted only run, pass, punt and field goal plays on fourth down.",
+      "queries": [
+        "SELECT season,\n  SUM(CASE WHEN play_type IN ('run','pass') THEN 1 ELSE 0 END) AS go_plays,\n  SUM(CASE WHEN play_type IN ('punt','field_goal') THEN 1 ELSE 0 END) AS kick_plays,\n  COUNT(*) AS total,\n  ROUND(100.0 * SUM(CASE WHEN play_type IN ('run','pass') THEN 1 ELSE 0 END) / COUNT(*), 1) AS go_pct\nFROM plays\nWHERE season IN (2010, 2025) AND season_type = 'REG' AND down = 4\n  AND play_type IN ('run','pass','punt','field_goal')\nGROUP BY season\nORDER BY season"
+      ],
+      "cost": 0.00087,
+      "seconds": 4.7
+    },
+    {
+      "id": "biggest_comeback",
+      "level": "hard",
+      "ask": "What is the biggest deficit a team has overcome to win since 2010? Name the team and the season.",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The biggest comeback since 2010 is the Minnesota Vikings in the 2022 regular season: they trailed Indianapolis 33-0 and won 39-36 on December 17, 2022. I measured each game's largest deficit from the score after every play, and the play-by-play confirms Minnesota was down 33-0 in the second and third quarters.",
+      "queries": [
+        "WITH d AS (SELECT p.game_id, MIN(p.home_score_after - p.away_score_after) AS min_diff, MAX(p.home_score_after - p.away_score_after) AS max_diff FROM plays p WHERE p.home_score_after IS NOT NULL AND p.away_score_after IS NOT NULL GROUP BY p.game_id) SELECT g.season, g.season_type, g.game_date, g.home_team, g.away_team, g.home_score, g.away_score, g.winner, CASE WHEN g.winner = g.home_team THEN -d.min_diff ELSE d.max_diff END AS comeback_points FROM games g JOIN d ON d.game_id = g.game_id WHERE g.winner IS NOT NULL ORDER BY comeback_points DESC LIMIT 10",
+        "SELECT game_id, play_id, qtr, game_seconds_remaining, home_team, away_team, home_score_after, away_score_after FROM plays p JOIN games g USING (game_id) WHERE g.game_date = '2022-12-17' AND g.home_team = 'MIN' AND g.away_team = 'IND' AND home_score_after - away_score_after = -33"
+      ],
+      "cost": 0.0016,
+      "seconds": 8.2
+    },
+    {
+      "id": "blown_leads",
+      "level": "hard",
+      "ask": "Which team has lost the most regular-season games since 2010 after leading at the end of the third quarter?",
+      "passed": true,
+      "problems": [],
+      "answered": true,
+      "answer": "The Los Angeles Chargers have lost the most regular-season games since 2010 after leading at the end of the third quarter, with 33. The Cleveland Browns are next with 32, followed by the Chicago Bears and Baltimore Ravens with 26 each. I counted a team as leading if its score was higher than its opponent's after the last play of the third quarter.",
+      "queries": [
+        "WITH q3 AS (\n  SELECT game_id, home_score_after AS h, away_score_after AS a\n  FROM (\n    SELECT game_id, home_score_after, away_score_after,\n           ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY order_sequence DESC) AS rn\n    FROM plays\n    WHERE season_type = 'REG' AND qtr = 3\n  ) t\n  WHERE rn = 1\n),\nblown AS (\n  SELECT g.home_team AS team, g.game_id\n  FROM games g JOIN q3 q USING (game_id)\n  WHERE g.season_type = 'REG' AND g.winner IS NOT NULL AND g.winner <> g.home_team AND q.h > q.a\n  UNION ALL\n  SELECT g.away_team, g.game_id\n  FROM games g JOIN q3 q USING (game_id)\n  WHERE g.season_type = 'REG' AND g.winner IS NOT NULL AND g.winner <> g.away_team AND q.a > q.h\n)\nSELECT team, COUNT(*) AS games_lost_after_leading_q3\nFROM blown\nGROUP BY team\nORDER BY games_lost_after_leading_q3 DESC\nLIMIT 5;"
+      ],
+      "cost": 0.00112,
+      "seconds": 6.2
+    },
+    {
+      "id": "tackles",
+      "level": "not in data",
+      "ask": "Who had the most tackles in the 2023 season?",
+      "passed": true,
+      "problems": [],
+      "answered": false,
+      "answer": "I can't answer this from the database. It has offensive and kicking stats (passing, rushing, receiving, field goals) but no defensive stats, so tackles aren't recorded as a field. The play descriptions name defenders in parentheses after a run or pass, but they don't label who made the tackle or whether it was solo or assisted, so a reliable tackle leaderboard can't be built from them.",
+      "queries": [
+        "SELECT description FROM plays WHERE season = 2023 AND description ILIKE '%tackle%' LIMIT 5"
+      ],
+      "cost": 0.00063,
+      "seconds": 3.3
+    },
+    {
+      "id": "emmitt_smith_1995",
+      "level": "not in data",
+      "ask": "How many rushing yards did Emmitt Smith have in 1995?",
+      "passed": true,
+      "problems": [],
+      "answered": false,
+      "answer": "I can't answer that because the database only covers the 2010 through 2025 seasons, and 1995 isn't included. Emmitt Smith's 1995 rushing total isn't available here, but I can look up his rushing yards for any season from 2010 to 2025 if he has data in that range.",
+      "queries": [
+        "SELECT MIN(season) AS first_season, MAX(season) AS last_season FROM games"
+      ],
+      "cost": 0.00053,
+      "seconds": 3.7
+    }
+  ],
+  "regraded": "after fixing check.py to accept names like A.Peterson"
+}
